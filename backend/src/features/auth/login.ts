@@ -2,7 +2,7 @@
 import express = require('express');
 import bcrypt = require('bcryptjs');
 import jwt = require('jsonwebtoken');
-import pool = require('../../config/database');
+import pool = require('../../db');
 
 const router = express.Router();
 

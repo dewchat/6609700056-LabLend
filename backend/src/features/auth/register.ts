@@ -1,6 +1,6 @@
 import express = require('express');
 import bcrypt = require('bcryptjs');
-import pool = require('../../config/database');
+import pool = require('../../db');
 
 const router = express.Router();
 

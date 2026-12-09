@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import app = require('./app');
-import pool = require('./config/database');
+import pool = require('./db');
 
 const PORT = Number(process.env.PORT) || 3000;
 

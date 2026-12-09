@@ -1,5 +1,8 @@
 import express = require('express');
 import cors = require('cors');
+import registerRouter = require('./features/auth/register');
+import loginRouter = require('./features/auth/login');
+
 
 const app = express();
 
@@ -15,5 +18,9 @@ app.get('/health', (_req: express.Request, res: express.Response) => {
     });
 });
 
-export = app;
+// Authentication Routes
+app.use('/api/auth/register', registerRouter);
+app.use('/api/auth/login', loginRouter);
 
+
+export = app;

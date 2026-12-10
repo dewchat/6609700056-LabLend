@@ -1,10 +1,12 @@
-
 import express = require('express');
 import bcrypt = require('bcryptjs');
 import jwt = require('jsonwebtoken');
 import pool = require('../../db');
 
 const router = express.Router();
+
+const MAX_EMAIL_LENGTH = 255;
+const MAX_PASSWORD_BYTES = 72;
 
 router.post('/', async (req, res, next) => {
     try {
@@ -24,6 +26,20 @@ router.post('/', async (req, res, next) => {
         }
 
         const normalizedEmail = email.trim().toLowerCase();
+
+        if (normalizedEmail.length > MAX_EMAIL_LENGTH) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email must not exceed 255 characters',
+            });
+        }
+
+        if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must not exceed 72 bytes',
+            });
+        }
 
         // Find user
         const result = await pool.query(
@@ -61,13 +77,15 @@ router.post('/', async (req, res, next) => {
             throw new Error('JWT_SECRET is not configured');
         }
 
+        const expiresIn = (process.env.JWT_EXPIRES_IN ?? '1h') as jwt.SignOptions['expiresIn'];
+
         const token = jwt.sign(
             {
                 id: user.id,
                 role: user.role,
             },
             jwtSecret,
-            { expiresIn: '1d' }
+            { expiresIn }
         );
 
         return res.status(200).json({

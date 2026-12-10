@@ -35,7 +35,9 @@ const requireUser: express.RequestHandler = (req, res, next) => {
             return;
         }
 
-        const decoded = jwt.verify(token, jwtSecret);
+        const decoded = jwt.verify(token, jwtSecret, {
+            algorithms: ['HS256'],
+        });
 
         if (
             typeof decoded === 'string' ||

@@ -1,8 +1,14 @@
 import express = require('express');
 import bcrypt = require('bcryptjs');
 import pool = require('../../db');
+import { isPgError } from '../../http-error';
 
 const router = express.Router();
+
+const MAX_NAME_LENGTH = 100;
+const MAX_EMAIL_LENGTH = 255;
+const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
 
 // POST /register
 router.post('/', async (req, res, next) => {
@@ -31,10 +37,17 @@ router.post('/', async (req, res, next) => {
             });
         }
 
-        if (normalizedName.length > 100) {
+        if (normalizedName.length > MAX_NAME_LENGTH) {
             return res.status(400).json({
                 success: false,
                 message: 'Name must not exceed 100 characters',
+            });
+        }
+
+        if (normalizedEmail.length > MAX_EMAIL_LENGTH) {
+            return res.status(400).json({
+                success: false,
+                message: 'Email must not exceed 255 characters',
             });
         }
 
@@ -45,10 +58,18 @@ router.post('/', async (req, res, next) => {
             });
         }
 
-        if (password.length < 8) {
+        if (password.length < MIN_PASSWORD_LENGTH) {
             return res.status(400).json({
                 success: false,
                 message: 'Password must be at least 8 characters',
+            });
+        }
+
+        // bcrypt silently truncates at 72 bytes, so reject longer input.
+        if (Buffer.byteLength(password, 'utf8') > MAX_PASSWORD_BYTES) {
+            return res.status(400).json({
+                success: false,
+                message: 'Password must not exceed 72 bytes',
             });
         }
 
@@ -68,8 +89,8 @@ router.post('/', async (req, res, next) => {
             message: 'Registration successful',
             data: result.rows[0],
         });
-    } catch (error: any) {
-        if (error.code === '23505') {
+    } catch (error: unknown) {
+        if (isPgError(error) && error.code === '23505') {
             return res.status(409).json({
                 success: false,
                 message: 'Email is already registered',

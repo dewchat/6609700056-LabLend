@@ -5,9 +5,48 @@ import { HttpError } from '../http-error';
 
 const router = express.Router();
 
-// GET View all equipment
-router.get('/', async (_req, res, next) => {
+const MAX_NAME_LENGTH = 150;
+const MAX_CATEGORY_LENGTH = 100;
+const MAX_INT4 = 2_147_483_647;
+
+router.get('/', requireUser, async (req, res, next) => {
     try {
+        const { category, available } = req.query;
+
+        let categoryFilter: string | null = null;
+
+        if (category !== undefined) {
+            if (typeof category !== 'string') {
+                throw new HttpError(400, 'Invalid category filter');
+            }
+
+            const normalizedCategory = category.trim();
+
+            if (
+                !normalizedCategory ||
+                normalizedCategory.length > MAX_CATEGORY_LENGTH
+            ) {
+                throw new HttpError(400, 'Invalid category filter');
+            }
+
+            categoryFilter = normalizedCategory;
+        }
+
+        let availableFilter: boolean | null = null;
+
+        if (available !== undefined) {
+            if (available === 'true') {
+                availableFilter = true;
+            } else if (available === 'false') {
+                availableFilter = false;
+            } else {
+                throw new HttpError(
+                    400,
+                    'Invalid available filter. Use true or false'
+                );
+            }
+        }
+
         const result = await pool.query(
             `SELECT
                 id,
@@ -17,7 +56,14 @@ router.get('/', async (_req, res, next) => {
                 available_qty,
                 created_at
             FROM equipment
-            ORDER BY id ASC`
+            WHERE ($1::text IS NULL OR category = $1)
+            AND (
+                $2::boolean IS NULL
+                OR ($2::boolean = TRUE AND available_qty > 0)
+                OR ($2::boolean = FALSE AND available_qty = 0)
+            )
+            ORDER BY id ASC`,
+            [categoryFilter, availableFilter]
         );
 
         res.status(200).json({
@@ -29,14 +75,9 @@ router.get('/', async (_req, res, next) => {
     }
 });
 
-// POST  Add equipment (Admin only)
 router.post('/', requireUser, async (req, res, next) => {
     try {
-        if (req.user?.role !== 'admin') {
-            throw new HttpError(403, 'Admin access required');
-        }
-
-        const { name, category, total_qty } = req.body;
+        const { name, category, total_qty } = req.body ?? {};
 
         if (
             typeof name !== 'string' ||
@@ -47,14 +88,36 @@ router.post('/', requireUser, async (req, res, next) => {
             throw new HttpError(400, 'Name and category are required');
         }
 
+        const normalizedName = name.trim();
+        const normalizedCategory = category.trim();
+
+        if (normalizedName.length > MAX_NAME_LENGTH) {
+            throw new HttpError(
+                400,
+                `Name must not exceed ${MAX_NAME_LENGTH} characters`
+            );
+        }
+
+        if (normalizedCategory.length > MAX_CATEGORY_LENGTH) {
+            throw new HttpError(
+                400,
+                `Category must not exceed ${MAX_CATEGORY_LENGTH} characters`
+            );
+        }
+
         if (
             !Number.isInteger(total_qty) ||
-            total_qty < 0
+            total_qty < 0 ||
+            total_qty > MAX_INT4
         ) {
             throw new HttpError(
                 400,
-                'Total quantity must be a non-negative integer'
+                'Total quantity must be a non-negative 32-bit integer'
             );
+        }
+
+        if (req.user?.role !== 'admin') {
+            throw new HttpError(403, 'Admin access required');
         }
 
         const result = await pool.query(
@@ -72,7 +135,7 @@ router.post('/', requireUser, async (req, res, next) => {
                 total_qty,
                 available_qty,
                 created_at`,
-            [name.trim(), category.trim(), total_qty]
+            [normalizedName, normalizedCategory, total_qty]
         );
 
         res.status(201).json({

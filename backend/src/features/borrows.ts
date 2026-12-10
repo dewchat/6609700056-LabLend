@@ -1,9 +1,13 @@
 import express = require('express');
+import type { PoolClient } from 'pg';
 import pool = require('../db');
 import requireUser = require('./auth/require-user');
 import { HttpError } from '../http-error';
 
 const router = express.Router();
+
+const MAX_ACTIVE_BORROWS = 3;
+const MAX_BORROW_DAYS = 14;
 
 // Get current date in Bangkok timezone
 const getBangkokDate = (): string => {
@@ -32,10 +36,12 @@ const addDays = (date: string, days: number): string => {
 // POST /api/borrows
 // Borrow equipment
 router.post('/', requireUser, async (req, res, next) => {
-    const client = await pool.connect();
+    let client: PoolClient | undefined;
     let transactionStarted = false;
 
     try {
+        client = await pool.connect();
+
         const userId = req.user?.id;
 
         if (!userId) {
@@ -51,7 +57,8 @@ router.post('/', requireUser, async (req, res, next) => {
                     ? String(equipment_id)
                     : '';
 
-        if (!/^[1-9]\d*$/.test(equipmentId)) {
+        // At most 18 digits, so the value always fits in PostgreSQL BIGINT.
+        if (!/^[1-9]\d{0,17}$/.test(equipmentId)) {
             throw new HttpError(400, 'Invalid equipment ID');
         }
 
@@ -72,7 +79,7 @@ router.post('/', requireUser, async (req, res, next) => {
         }
 
         const today = getBangkokDate();
-        const maximumDueDate = addDays(today, 14);
+        const maximumDueDate = addDays(today, MAX_BORROW_DAYS);
 
         if (due_date <= today || due_date > maximumDueDate) {
             throw new HttpError(
@@ -120,10 +127,10 @@ router.post('/', requireUser, async (req, res, next) => {
             borrowCountResult.rows[0].active_count
         );
 
-        if (activeCount >= 3) {
+        if (activeCount >= MAX_ACTIVE_BORROWS) {
             throw new HttpError(
                 409,
-                'You can borrow a maximum of 3 items at a time'
+                `You can borrow a maximum of ${MAX_ACTIVE_BORROWS} items at a time`
             );
         }
 
@@ -167,22 +174,28 @@ router.post('/', requireUser, async (req, res, next) => {
             data: borrowResult.rows[0],
         });
     } catch (error) {
-        if (transactionStarted) {
-            await client.query('ROLLBACK');
+        if (client && transactionStarted) {
+            try {
+                await client.query('ROLLBACK');
+            } catch {
+                // The connection may already be broken; release it below.
+            }
         }
 
         next(error);
     } finally {
-        client.release();
+        client?.release();
     }
 });
 
 // borrows/:id/return Return borrowed equipment
 router.patch('/:id/return', requireUser, async (req, res, next) => {
-    const client = await pool.connect();
+    let client: PoolClient | undefined;
     let transactionStarted = false;
 
     try {
+        client = await pool.connect();
+
         const userId = req.user?.id;
         const borrowId = req.params.id;
 
@@ -190,9 +203,10 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             throw new HttpError(401, 'Authentication required');
         }
 
+        // At most 18 digits, so the value always fits in PostgreSQL BIGINT.
         if (
             typeof borrowId !== 'string' ||
-            !/^[1-9]\d*$/.test(borrowId)
+            !/^[1-9]\d{0,17}$/.test(borrowId)
         ) {
             throw new HttpError(400, 'Invalid borrow ID');
         }
@@ -281,13 +295,17 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             data: updateResult.rows[0],
         });
     } catch (error) {
-        if (transactionStarted) {
-            await client.query('ROLLBACK');
+        if (client && transactionStarted) {
+            try {
+                await client.query('ROLLBACK');
+            } catch {
+                // The connection may already be broken; release it below.
+            }
         }
 
         next(error);
     } finally {
-        client.release();
+        client?.release();
     }
 });
 

@@ -23,4 +23,3 @@ pool.on('error', (err: Error) => {
 });
 
 export = pool;
-

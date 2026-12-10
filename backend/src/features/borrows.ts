@@ -88,6 +88,7 @@ router.post('/', requireUser, async (req, res, next) => {
             );
         }
 
+        // Start transaction to keep borrow record and equipment stock in sync
         await client.query('BEGIN');
         transactionStarted = true;
 
@@ -188,7 +189,8 @@ router.post('/', requireUser, async (req, res, next) => {
     }
 });
 
-// borrows/:id/return Return borrowed equipment
+// PATCH /api/borrows/:id/return
+// Return borrowed equipment
 router.patch('/:id/return', requireUser, async (req, res, next) => {
     let client: PoolClient | undefined;
     let transactionStarted = false;
@@ -211,6 +213,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             throw new HttpError(400, 'Invalid borrow ID');
         }
 
+        // Start transaction to keep borrow record and equipment stock in sync
         await client.query('BEGIN');
         transactionStarted = true;
 

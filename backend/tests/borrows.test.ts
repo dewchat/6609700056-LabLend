@@ -326,3 +326,51 @@ test('concurrent duplicate returns: one 200, one 409, stock increments once', as
 
     assert.equal(await availableQty(h.ids.multimeter), 1);
 });
+
+test('validation order: 401 takes precedence over 400', async () => {
+    const response = await h.api('POST', '/api/borrows', {
+        body: {
+            equipment_id: 'invalid',
+            due_date: 'invalid',
+        },
+    });
+
+    assert.equal(response.status, 401);
+});
+
+test('validation order: 400 takes precedence over 404', async () => {
+    const response = await borrow(
+        memberToken,
+        '999999',
+        'invalid-date'
+    );
+
+    assert.equal(response.status, 400);
+});
+
+test('validation order: 404 takes precedence over 409', async () => {
+    const token = await registerAndLogin(
+        h.api,
+        'Validation Order User',
+        'validation-order@test.local',
+        'Validation123!'
+    );
+
+    await borrow(token, h.ids.laptop);
+    await borrow(token, h.ids.monitor);
+    await borrow(token, h.ids.keyboard);
+
+    const response = await borrow(token, '999999');
+
+    assert.equal(response.status, 404);
+});
+
+test('validation order: 403 takes precedence over 409', async () => {
+    const response = await h.api(
+        'PATCH',
+        `/api/borrows/${member2MonitorBorrowId}/return`,
+        { token: memberToken }
+    );
+
+    assert.equal(response.status, 403);
+});

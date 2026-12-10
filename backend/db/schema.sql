@@ -1,4 +1,4 @@
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
     email VARCHAR(255) NOT NULL UNIQUE,
@@ -21,7 +21,7 @@ CREATE TABLE users (
         CHECK (LENGTH(TRIM(name)) > 0)
 );
 
-CREATE TABLE equipment (
+CREATE TABLE IF NOT EXISTS equipment (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
     name VARCHAR(150) NOT NULL,
@@ -48,7 +48,7 @@ CREATE TABLE equipment (
         )
 );
 
-CREATE TABLE borrow_records (
+CREATE TABLE IF NOT EXISTS borrow_records (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
     user_id BIGINT NOT NULL,
@@ -86,8 +86,9 @@ CREATE TABLE borrow_records (
             OR returned_at >= borrowed_at
         )
 );
-CREATE INDEX idx_borrow_records_user_id
+
+CREATE INDEX IF NOT EXISTS idx_borrow_records_user_id
     ON borrow_records(user_id);
 
-CREATE INDEX idx_borrow_records_equipment_id
+CREATE INDEX IF NOT EXISTS idx_borrow_records_equipment_id
     ON borrow_records(equipment_id);

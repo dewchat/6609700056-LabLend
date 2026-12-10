@@ -2,6 +2,9 @@ import express = require('express');
 import cors = require('cors');
 import registerRouter = require('./features/auth/register');
 import loginRouter = require('./features/auth/login');
+import equipmentRouter = require('./features/equipment');
+
+import { httpErrorHandler } from './http-error';
 
 
 const app = express();
@@ -18,9 +21,13 @@ app.get('/health', (_req: express.Request, res: express.Response) => {
     });
 });
 
-// Authentication Routes
+// Routes
 app.use('/api/auth/register', registerRouter);
 app.use('/api/auth/login', loginRouter);
+app.use('/api/equipment', equipmentRouter);
+
+// Error Handler (must be after all routes)
+app.use(httpErrorHandler);
 
 
 export = app;

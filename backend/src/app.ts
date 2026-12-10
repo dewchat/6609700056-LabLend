@@ -3,6 +3,7 @@ import cors = require('cors');
 import registerRouter = require('./features/auth/register');
 import loginRouter = require('./features/auth/login');
 import equipmentRouter = require('./features/equipment');
+import borrowsRouter = require('./features/borrows');
 
 import { httpErrorHandler } from './http-error';
 
@@ -25,6 +26,7 @@ app.get('/health', (_req: express.Request, res: express.Response) => {
 app.use('/api/auth/register', registerRouter);
 app.use('/api/auth/login', loginRouter);
 app.use('/api/equipment', equipmentRouter);
+app.use('/api/borrows', borrowsRouter);
 
 // Error Handler (must be after all routes)
 app.use(httpErrorHandler);

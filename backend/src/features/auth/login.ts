@@ -5,9 +5,11 @@ import pool = require('../../db');
 
 const router = express.Router();
 
+// Login input limits
 const MAX_EMAIL_LENGTH = 255;
 const MAX_PASSWORD_BYTES = 72;
 
+// Authenticate user and generate JWT token
 router.post('/', async (req, res, next) => {
     try {
         const { email, password } = req.body ?? {};
@@ -25,8 +27,10 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Normalize email address
         const normalizedEmail = email.trim().toLowerCase();
 
+        // Validate email and password lengths
         if (normalizedEmail.length > MAX_EMAIL_LENGTH) {
             return res.status(400).json({
                 success: false,
@@ -41,7 +45,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
-        // Find user
+        // Find user by email
         const result = await pool.query(
             `SELECT id, name, email, password_hash, role
              FROM users
@@ -51,7 +55,7 @@ router.post('/', async (req, res, next) => {
 
         const user = result.rows[0];
 
-        // Use the same message for unknown email and wrong password
+        // Return a generic error if the email is not registered
         if (!user) {
             return res.status(401).json({
                 success: false,
@@ -59,6 +63,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Compare submitted password with stored password hash
         const passwordMatch = await bcrypt.compare(
             password,
             user.password_hash
@@ -71,14 +76,17 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Get JWT secret from environment variables
         const jwtSecret = process.env.JWT_SECRET;
 
         if (!jwtSecret) {
             throw new Error('JWT_SECRET is not configured');
         }
 
+        // Configure token expiration time
         const expiresIn = (process.env.JWT_EXPIRES_IN ?? '1h') as jwt.SignOptions['expiresIn'];
 
+        // Generate JWT token with user ID and role
         const token = jwt.sign(
             {
                 id: user.id,
@@ -88,6 +96,7 @@ router.post('/', async (req, res, next) => {
             { expiresIn }
         );
 
+        // Return user information and authentication token
         return res.status(200).json({
             success: true,
             message: 'Login successful',

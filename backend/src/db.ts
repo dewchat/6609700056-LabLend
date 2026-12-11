@@ -1,5 +1,6 @@
 import { Pool } from 'pg';
 
+// Get a required environment variable
 const requiredEnv = (key: string): string => {
     const value = process.env[key];
 
@@ -10,6 +11,7 @@ const requiredEnv = (key: string): string => {
     return value;
 };
 
+// Create a PostgreSQL connection pool
 const pool = new Pool({
     host: requiredEnv('DB_HOST'),
     port: Number(requiredEnv('DB_PORT')),
@@ -18,6 +20,7 @@ const pool = new Pool({
     password: requiredEnv('DB_PASSWORD'),
 });
 
+// Handle unexpected database connection errors
 pool.on('error', (err: Error) => {
     console.error('Unexpected PostgreSQL error:', err.message);
 });

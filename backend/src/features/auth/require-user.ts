@@ -1,6 +1,7 @@
 import express = require('express');
 import jwt = require('jsonwebtoken');
 
+// Extend Express Request to include authenticated user information
 declare global {
     namespace Express {
         interface Request {
@@ -12,8 +13,10 @@ declare global {
     }
 }
 
+// Middleware to verify JWT and authenticate users
 const requireUser: express.RequestHandler = (req, res, next) => {
     try {
+        // Get the Bearer token from the Authorization header
         const authHeader = req.headers.authorization;
 
         if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -27,6 +30,7 @@ const requireUser: express.RequestHandler = (req, res, next) => {
         const token = authHeader.split(' ')[1];
         const jwtSecret = process.env.JWT_SECRET;
 
+        // Check whether the token and JWT secret are available
         if (!token || !jwtSecret) {
             res.status(401).json({
                 success: false,
@@ -35,10 +39,12 @@ const requireUser: express.RequestHandler = (req, res, next) => {
             return;
         }
 
+        // Verify the token using the HS256 algorithm
         const decoded = jwt.verify(token, jwtSecret, {
             algorithms: ['HS256'],
         });
 
+        // Validate the decoded user ID and role
         if (
             typeof decoded === 'string' ||
             typeof decoded.id !== 'string' ||
@@ -51,6 +57,7 @@ const requireUser: express.RequestHandler = (req, res, next) => {
             return;
         }
 
+        // Attach authenticated user information to the request
         req.user = {
             id: decoded.id,
             role: decoded.role as 'member' | 'admin',

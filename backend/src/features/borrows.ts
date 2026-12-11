@@ -6,6 +6,7 @@ import { HttpError } from '../http-error';
 
 const router = express.Router();
 
+// Borrowing limits
 const MAX_ACTIVE_BORROWS = 3;
 const MAX_BORROW_DAYS = 14;
 
@@ -33,7 +34,6 @@ const addDays = (date: string, days: number): string => {
     return result.toISOString().slice(0, 10);
 };
 
-// POST /api/borrows
 // Borrow equipment
 router.post('/', requireUser, async (req, res, next) => {
     let client: PoolClient | undefined;
@@ -50,6 +50,7 @@ router.post('/', requireUser, async (req, res, next) => {
 
         const { equipment_id, due_date } = req.body ?? {};
 
+        // Validate equipment ID
         const equipmentId =
             typeof equipment_id === 'string'
                 ? equipment_id.trim()
@@ -62,6 +63,7 @@ router.post('/', requireUser, async (req, res, next) => {
             throw new HttpError(400, 'Invalid equipment ID');
         }
 
+        // Validate due date format and value
         if (
             typeof due_date !== 'string' ||
             !/^\d{4}-\d{2}-\d{2}$/.test(due_date)
@@ -78,6 +80,7 @@ router.post('/', requireUser, async (req, res, next) => {
             throw new HttpError(400, 'Invalid due date');
         }
 
+        // Check borrowing period
         const today = getBangkokDate();
         const maximumDueDate = addDays(today, MAX_BORROW_DAYS);
 
@@ -166,6 +169,7 @@ router.post('/', requireUser, async (req, res, next) => {
             [equipmentId]
         );
 
+        // Commit transaction
         await client.query('COMMIT');
         transactionStarted = false;
 
@@ -175,6 +179,7 @@ router.post('/', requireUser, async (req, res, next) => {
             data: borrowResult.rows[0],
         });
     } catch (error) {
+        // Rollback transaction if an error occurs
         if (client && transactionStarted) {
             try {
                 await client.query('ROLLBACK');
@@ -185,11 +190,11 @@ router.post('/', requireUser, async (req, res, next) => {
 
         next(error);
     } finally {
+        // Release database connection
         client?.release();
     }
 });
 
-// PATCH /api/borrows/:id/return
 // Return borrowed equipment
 router.patch('/:id/return', requireUser, async (req, res, next) => {
     let client: PoolClient | undefined;
@@ -205,7 +210,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             throw new HttpError(401, 'Authentication required');
         }
 
-        // At most 18 digits, so the value always fits in PostgreSQL BIGINT.
+        // Validate borrow ID
         if (
             typeof borrowId !== 'string' ||
             !/^[1-9]\d{0,17}$/.test(borrowId)
@@ -252,7 +257,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
 
         const borrow = borrowResult.rows[0];
 
-        // Only owner or admin can return the equipment
+        // Check return permission
         if (
             req.user?.role !== 'admin' &&
             borrow.user_id !== userId
@@ -260,6 +265,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             throw new HttpError(403, 'You cannot return this borrow record');
         }
 
+        // Prevent duplicate returns
         if (borrow.status === 'returned') {
             throw new HttpError(409, 'Equipment has already been returned');
         }
@@ -289,6 +295,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             [borrow.equipment_id]
         );
 
+        // Commit transaction
         await client.query('COMMIT');
         transactionStarted = false;
 
@@ -298,6 +305,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
             data: updateResult.rows[0],
         });
     } catch (error) {
+        // Rollback transaction if an error occurs
         if (client && transactionStarted) {
             try {
                 await client.query('ROLLBACK');
@@ -308,6 +316,7 @@ router.patch('/:id/return', requireUser, async (req, res, next) => {
 
         next(error);
     } finally {
+        // Release database connection
         client?.release();
     }
 });

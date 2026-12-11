@@ -5,12 +5,13 @@ import { isPgError } from '../../http-error';
 
 const router = express.Router();
 
+// Registration input limits
 const MAX_NAME_LENGTH = 100;
 const MAX_EMAIL_LENGTH = 255;
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_PASSWORD_BYTES = 72;
 
-// POST /register
+// Register a new user
 router.post('/', async (req, res, next) => {
     try {
         const { name, email, password } = req.body ?? {};
@@ -27,6 +28,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Normalize user input
         const normalizedName = name.trim();
         const normalizedEmail = email.trim().toLowerCase();
 
@@ -37,6 +39,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Validate name and email lengths
         if (normalizedName.length > MAX_NAME_LENGTH) {
             return res.status(400).json({
                 success: false,
@@ -51,6 +54,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Validate email format
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
             return res.status(400).json({
                 success: false,
@@ -58,6 +62,7 @@ router.post('/', async (req, res, next) => {
             });
         }
 
+        // Validate password length
         if (password.length < MIN_PASSWORD_LENGTH) {
             return res.status(400).json({
                 success: false,
@@ -73,10 +78,10 @@ router.post('/', async (req, res, next) => {
             });
         }
 
-        // Hash password
+        // Hash password before storing it
         const passwordHash = await bcrypt.hash(password, 12);
 
-        // Insert user with default member role
+        // Create a new user with the default member role
         const result = await pool.query(
             `INSERT INTO users (name, email, password_hash, role)
              VALUES ($1, $2, $3, 'member')
@@ -90,6 +95,7 @@ router.post('/', async (req, res, next) => {
             data: result.rows[0],
         });
     } catch (error: unknown) {
+        // Handle duplicate email registration
         if (isPgError(error) && error.code === '23505') {
             return res.status(409).json({
                 success: false,

@@ -1,5 +1,6 @@
 import express = require('express');
 
+// Custom error class for handling HTTP errors
 export class HttpError extends Error {
     constructor(
         public statusCode: number,
@@ -10,10 +11,12 @@ export class HttpError extends Error {
     }
 }
 
+// PostgreSQL error type
 type PgError = {
     code: string;
 };
 
+// Check whether an error is a PostgreSQL error
 export const isPgError = (error: unknown): error is PgError => {
     return (
         typeof error === 'object' &&
@@ -23,6 +26,7 @@ export const isPgError = (error: unknown): error is PgError => {
     );
 };
 
+// Map PostgreSQL error codes to HTTP status codes and messages
 const pgErrorResponses: Record<
     string,
     { statusCode: number; message: string }
@@ -42,12 +46,14 @@ const pgErrorResponses: Record<
     '22P02': { statusCode: 400, message: 'Invalid input format' },
 };
 
+// Handle application errors and send appropriate HTTP responses
 export const httpErrorHandler: express.ErrorRequestHandler = (
     err,
     _req,
     res,
     _next
 ) => {
+    // Handle custom HTTP errors
     if (err instanceof HttpError) {
         res.status(err.statusCode).json({
             success: false,
@@ -56,7 +62,7 @@ export const httpErrorHandler: express.ErrorRequestHandler = (
         return;
     }
 
-    // body-parser errors (malformed JSON, oversized payload)
+    // Handle malformed JSON and oversized request bodies
     if (err && typeof err === 'object') {
         const type = (err as { type?: unknown }).type;
 
@@ -77,7 +83,7 @@ export const httpErrorHandler: express.ErrorRequestHandler = (
         }
     }
 
-    // PostgreSQL errors that were not handled by a route
+    // Handle PostgreSQL errors that were not handled by a route
     if (isPgError(err)) {
         const mapped = pgErrorResponses[err.code];
 
@@ -92,6 +98,7 @@ export const httpErrorHandler: express.ErrorRequestHandler = (
         }
     }
 
+    // Handle unexpected errors
     console.error('Unexpected error:', err);
 
     res.status(500).json({

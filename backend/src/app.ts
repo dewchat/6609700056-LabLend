@@ -7,20 +7,20 @@ import borrowsRouter = require('./features/borrows');
 
 import { httpErrorHandler } from './http-error';
 
-
+// Initialize the Express application
 const app = express();
 
-// Middleware
+// Configure application middleware
 app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
-// Routes
+// Register API routes
 app.use('/api/auth/register', registerRouter);
 app.use('/api/auth/login', loginRouter);
 app.use('/api/equipment', equipmentRouter);
 app.use('/api/borrows', borrowsRouter);
 
-// 404 for unmatched routes (JSON, consistent with the rest of the API)
+// Handle requests to undefined routes
 app.use((_req: express.Request, res: express.Response) => {
     res.status(404).json({
         success: false,
@@ -28,8 +28,7 @@ app.use((_req: express.Request, res: express.Response) => {
     });
 });
 
-// Error Handler (must be after all routes)
+// Handle application errors (must be after all routes)
 app.use(httpErrorHandler);
-
 
 export = app;

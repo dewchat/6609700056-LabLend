@@ -5,14 +5,17 @@ import { HttpError } from '../http-error';
 
 const router = express.Router();
 
+// Equipment input limits
 const MAX_NAME_LENGTH = 150;
 const MAX_CATEGORY_LENGTH = 100;
 const MAX_INT4 = 2_147_483_647;
 
+// Get all equipment with optional category and availability filters
 router.get('/', requireUser, async (req, res, next) => {
     try {
         const { category, available } = req.query;
 
+        // Validate and normalize category filter
         let categoryFilter: string | null = null;
 
         if (category !== undefined) {
@@ -32,6 +35,7 @@ router.get('/', requireUser, async (req, res, next) => {
             categoryFilter = normalizedCategory;
         }
 
+        // Validate availability filter
         let availableFilter: boolean | null = null;
 
         if (available !== undefined) {
@@ -47,6 +51,7 @@ router.get('/', requireUser, async (req, res, next) => {
             }
         }
 
+        // Retrieve equipment matching the selected filters
         const result = await pool.query(
             `SELECT
                 id,
@@ -75,10 +80,12 @@ router.get('/', requireUser, async (req, res, next) => {
     }
 });
 
+// Add new equipment (admin only)
 router.post('/', requireUser, async (req, res, next) => {
     try {
         const { name, category, total_qty } = req.body ?? {};
 
+        // Validate required fields
         if (
             typeof name !== 'string' ||
             !name.trim() ||
@@ -88,9 +95,11 @@ router.post('/', requireUser, async (req, res, next) => {
             throw new HttpError(400, 'Name and category are required');
         }
 
+        // Normalize equipment name and category
         const normalizedName = name.trim();
         const normalizedCategory = category.trim();
 
+        // Validate name and category lengths
         if (normalizedName.length > MAX_NAME_LENGTH) {
             throw new HttpError(
                 400,
@@ -105,6 +114,7 @@ router.post('/', requireUser, async (req, res, next) => {
             );
         }
 
+        // Validate total quantity
         if (
             !Number.isInteger(total_qty) ||
             total_qty < 0 ||
@@ -116,10 +126,12 @@ router.post('/', requireUser, async (req, res, next) => {
             );
         }
 
+        // Check admin permission
         if (req.user?.role !== 'admin') {
             throw new HttpError(403, 'Admin access required');
         }
 
+        // Insert equipment into the database
         const result = await pool.query(
             `INSERT INTO equipment (
                 name,
